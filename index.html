@@ -566,7 +566,7 @@
   .gallery-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
   .gallery-item figcaption{padding:6px 7px;font-size:.78rem;color:var(--muted-foreground);display:flex;justify-content:space-between;gap:5px}
   .gallery-item .mini-delete{color:#f0b1b1;cursor:pointer}
-  /* The Tavern chat room (2026-11-13): shared messages on the same
+  /* The Drunken Will Tavern chat room (2026-11-13): shared messages on the same
      backend as the rest of the page; pictures show inline, PDFs and
      every other file ride as share cards. */
   .tavern-chat{border:1px solid var(--border);border-radius:9px;background:var(--popover);padding:10px;margin:12px 0 4px}
@@ -864,7 +864,7 @@
       <a class="btn" id="galleryClose" href="https://11durrum11.github.io/APOC-Campaign-Tracker/" title="Back to the Campaign Hub">← Campaign Hub</a>
     </div>
 
-    <section class="tavern-chat" aria-label="The Tavern chat room">
+    <section class="tavern-chat" aria-label="The Drunken Will Tavern chat room">
       <div class="tavern-chat-head">
         <h3>The Common Room</h3>
         <div class="tavern-chat-tools">
@@ -1173,7 +1173,7 @@ document.addEventListener("keydown", ev => {
 
 <script>
 "use strict";
-/* ================= The Tavern (Cody's artwork gallery) =================
+/* ================= The Drunken Will Tavern (Cody's artwork gallery) =================
    Built-in gallery: exactly the 60 cleared pictures, in Cody's numbered
    order. Four numbers are deliberately absent and must never be added. */
 const BUILTIN_ART = [3974,3975,3976,3977,3978,3979,3980,3981,3982,3983,3984,3993,3994,3996,3998,3999,4000,4002,4003,4004,4005,4006,4007,4008,4018,4019,4020,4021,4022,4023,4024,4025,4026,4027,4028,4029,4030,4032,4034,4035,4037,4045,4046,4047,4048,4049,4050,4051,4052,4053,4054,4056,4058,4059,4060,4061,4062,4065,4067,4068];
@@ -1284,12 +1284,12 @@ function closeGallery(){
 $("galleryClose").addEventListener("click", closeGallery);
 $("galleryOverlay").addEventListener("click", ev => { if (ev.target === $("galleryOverlay")) closeGallery(); });
 
-/* ================= The Tavern chat room =================
+/* ================= The Drunken Will Tavern chat room =================
    The common room: shared messages for the whole table, riding the
    same site_settings store as the campaign status — one row, key
    "tavern_chat", value {messages:[...]}. New word reaches everybody:
    a realtime subscription when the backend offers it, a steady
-   refresh behind it, an unread badge on The Tavern button, a banner
+   refresh behind it, an unread badge on The Drunken Will Tavern button, a banner
    across the page, and a browser notification for anyone who turns
    Notify me on. Files ride the artwork bucket under tavern/ (never
    the gallery's own list): pictures render in the room, PDFs and
@@ -1358,13 +1358,13 @@ function tavernAnnounce(newMsgs){
   const preview = last.text ? last.text
     : (last.file ? `shared ${last.file.kind === "image" ? "a picture" : "a file"}: ${last.file.name}` : "");
   const banner = $("tavernBanner");
-  banner.innerHTML = `🍺 <span class="tavern-who">${esc(last.name)}</span> in The Tavern — ${esc(preview.slice(0, 90))}`;
+  banner.innerHTML = `🍺 <span class="tavern-who">${esc(last.name)}</span> in The Drunken Will Tavern — ${esc(preview.slice(0, 90))}`;
   banner.hidden = false;
   clearTimeout(tavernBannerTimer);
   tavernBannerTimer = setTimeout(() => { banner.hidden = true; }, 12000);
   try {
     if (store.get("apoc-tavern-notify") === "1" && store.get("apoc-tavern-push") !== "1" && "Notification" in window && Notification.permission === "granted") {
-      new Notification(`The Tavern — ${last.name}`, { body: preview.slice(0, 120) });
+      new Notification(`The Drunken Will Tavern — ${last.name}`, { body: preview.slice(0, 120) });
     }
   } catch(e) {}
 }
@@ -1446,7 +1446,7 @@ $("tavernFile").addEventListener("change", ev => {
 $("tavernName").addEventListener("change", () => store.set("apoc-tavern-name", $("tavernName").value.trim()));
 $("tavernName").value = store.get("apoc-tavern-name") || "";
 $("tavernClear").addEventListener("click", async () => {
-  if (!confirm("Clear the room? Every message and shared file in The Tavern goes.")) return;
+  if (!confirm("Clear the room? Every message and shared file in The Drunken Will Tavern goes.")) return;
   if (!db) return;
   try {
     const paths = tavernMessages.filter(m => m.file && m.file.path).map(m => m.file.path);
