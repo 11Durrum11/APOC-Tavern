@@ -559,11 +559,14 @@
   .gallery-head h2{margin:0;font-weight:500;font-size:1.65rem}
   .featured{margin:15px 0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--popover)}
   .featured img{width:100%;height:min(52vh,520px);object-fit:contain;background:#07090d;display:block}
+  .featured video{width:100%;height:min(52vh,520px);object-fit:contain;background:#07090d;display:block}
+  .featured video[hidden]{display:none}
   .featured figcaption{padding:9px 12px;color:var(--muted-foreground)}
   .gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:9px}
   .gallery-item{margin:0;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--popover)}
   .gallery-item button{all:unset;display:block;width:100%;cursor:pointer}
   .gallery-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+  .gallery-item video{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
   .gallery-item figcaption{padding:6px 7px;font-size:.78rem;color:var(--muted-foreground);display:flex;justify-content:space-between;gap:5px}
   .gallery-item .mini-delete{color:#f0b1b1;cursor:pointer}
   /* The Drunken Will Tavern chat room (2026-11-13): shared messages on the same
@@ -886,13 +889,14 @@
 
     <figure class="featured">
       <img id="featuredArt" src="assets/cody/3974.webp" alt="Cody's campaign picture 3974">
+      <video id="featuredVideo" controls playsinline hidden></video>
       <figcaption id="featuredCaption">Cody's picture #3974</figcaption>
     </figure>
 
     <div class="upload-box">
       <label for="artUpload" title="Choose pictures to add to the gallery — they are shared with everyone"><strong>Add pictures</strong></label>
       <p class="muted small" id="artworkSetupNote">Checking the artwork bucket…</p>
-      <input id="artUpload" type="file" accept="image/*" multiple title="Choose pictures to add to the gallery — they are shared with everyone">
+      <input id="artUpload" type="file" accept="image/*,video/*" multiple title="Choose pictures or videos to add to the gallery — they are shared with everyone">
       <p class="status-line" id="artUploadLine" aria-live="polite"></p>
     </div>
 
@@ -903,6 +907,7 @@
   </div>
 </section>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 
@@ -1182,11 +1187,14 @@ let artworkSharedReady = false;
 let lastGalleryFocus = null;
 
 function artItemHTML(item){
+  const media = item.video
+    ? `<video src="${esc(item.src)}" muted preload="metadata" playsinline aria-label="${esc(item.label)}"></video>`
+    : `<img src="${esc(item.src)}" alt="${esc(item.label)}" loading="lazy">`;
   return `<figure class="gallery-item">
-    <button type="button" data-art-src="${esc(item.src)}" data-art-label="${esc(item.label)}" aria-label="View ${esc(item.label)}" title="View this picture full size">
-      <img src="${esc(item.src)}" alt="${esc(item.label)}" loading="lazy">
+    <button type="button" data-art-src="${esc(item.src)}" data-art-label="${esc(item.label)}"${item.video ? ' data-art-video="1"' : ''} aria-label="View ${esc(item.label)}" title="View this ${item.video ? 'video' : 'picture'} full size">
+      ${media}
     </button>
-    <figcaption><span>${esc(item.label)}</span>${item.uploaded ? `<span class="mini-delete" data-art-delete="${esc(item.name)}" role="button" tabindex="0" aria-label="Delete ${esc(item.label)}" title="Delete this shared picture for everyone">Delete</span>` : ""}</figcaption>
+    <figcaption><span>${esc(item.label)}</span>${item.uploaded ? `<span class="mini-delete" data-art-delete="${esc(item.name)}" role="button" tabindex="0" aria-label="Delete ${esc(item.label)}" title="Delete this shared item for everyone">Delete</span>` : ""}</figcaption>
   </figure>`;
 }
 function renderArtwork(){
@@ -1200,14 +1208,23 @@ function renderArtwork(){
     ? `${total} pictures — Cody's 60, plus ${uploadedArt.length} uploaded.`
     : "60 pictures by Cody, in his numbered order.";
   document.querySelectorAll("[data-art-src]").forEach(b => b.addEventListener("click", () => {
-    $("featuredArt").src = b.dataset.artSrc;
-    $("featuredArt").alt = b.dataset.artLabel;
+    const fv = $("featuredVideo"), fa = $("featuredArt");
+    if (b.dataset.artVideo) {
+      fa.hidden = true;
+      fv.hidden = false;
+      fv.src = b.dataset.artSrc;
+    } else {
+      fv.pause(); fv.hidden = true; fv.removeAttribute("src"); fv.load();
+      fa.hidden = false;
+      fa.src = b.dataset.artSrc;
+      fa.alt = b.dataset.artLabel;
+    }
     $("featuredCaption").textContent = b.dataset.artLabel;
     $("featuredArt").scrollIntoView({ behavior:"smooth", block:"nearest" });
   }));
   document.querySelectorAll("[data-art-delete]").forEach(el => {
     const del = async () => {
-      if (!confirm("Delete this picture?")) return;
+      if (!confirm("Delete this item?")) return;
       if (!db) return;
       try {
         const { error } = await db.storage.from(ARTWORK_BUCKET).remove([el.dataset.artDelete]);
@@ -1230,11 +1247,12 @@ async function loadArtwork(){
     const { data, error } = await db.storage.from(ARTWORK_BUCKET).list("", { limit:100, offset:0, sortBy:{ column:"name", order:"asc" } });
     if (error) throw error;
     uploadedArt = (data || [])
-      .filter(o => o && o.name && /\.(png|jpe?g|webp|gif|bmp)$/i.test(o.name))
+      .filter(o => o && o.name && /\.(png|jpe?g|webp|gif|bmp|mp4|webm|mov|m4v)$/i.test(o.name))
       .map(o => ({
         name: o.name,
         src: db.storage.from(ARTWORK_BUCKET).getPublicUrl(o.name).data.publicUrl,
         label: `Shared upload — ${o.name}`,
+        video: /\.(mp4|webm|mov|m4v)$/i.test(o.name),
         uploaded: true
       }));
     artworkSharedReady = true;
@@ -1261,11 +1279,11 @@ $("artUpload").addEventListener("change", async ev => {
       if (error) throw error;
       done++;
     } catch(e) {
-      $("artUploadLine").textContent = "Uploads are being set up — that picture was not uploaded. The built-in gallery is unaffected.";
+      $("artUploadLine").textContent = "Uploads are being set up — that file was not uploaded. The built-in gallery is unaffected.";
       return;
     }
   }
-  $("artUploadLine").textContent = done ? `Uploaded ${done} picture${done === 1 ? "" : "s"}.` : "";
+  $("artUploadLine").textContent = done ? `Uploaded ${done} file${done === 1 ? "" : "s"}.` : "";
   await loadArtwork();
 });
 function openGallery(){
